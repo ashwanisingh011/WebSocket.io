@@ -4,12 +4,36 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chat App</title>
+    <style>
+        :root{--bg:#f5f7fb;--card:#ffffff;--accent:#5b6cff;--muted:#8b93a7}
+        html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+        body{background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);display:flex;align-items:center;justify-content:center;padding:24px}
+        .chat-card{width:100%;max-width:720px;background:var(--card);box-shadow:0 6px 20px rgba(36,42,77,0.08);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
+        .header{display:flex;align-items:center;gap:12px}
+        .title{font-size:1.25rem;margin:0;color:#111827}
+        .messages{height:420px;overflow:auto;padding:12px;border-radius:8px;background:linear-gradient(180deg,rgba(91,108,255,0.03),transparent);display:flex;flex-direction:column;gap:8px}
+        .compose{display:flex;gap:8px}
+        input#message{flex:1;padding:10px 12px;border-radius:8px;border:1px solid #e6e9f2;outline:none;font-size:1rem}
+        input#message:focus{box-shadow:0 0 0 4px rgba(91,108,255,0.08);border-color:var(--accent)}
+        button#sendBtn{background:var(--accent);color:white;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+        button#sendBtn:active{transform:translateY(1px)}
+        .message{max-width:80%;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #eef0fa;color:#0f172a;box-shadow:0 2px 8px rgba(16,24,40,0.04)}
+        .meta{display:flex;justify-content:space-between;gap:8px;font-size:0.75rem;color:var(--muted);margin-top:6px}
+        .message-row{display:flex;flex-direction:column}
+        @media (max-width:520px){.messages{height:300px;padding:10px}.chat-card{padding:12px}}
+    </style>
 </head>
 <body>
-    <h1>Chatting...</h1>
-    <input type="text" placeholder="Enter message" id="message">
-    <button id="sendBtn">Send</button>
-    <div id="messages"></div>
+    <div class="chat-card">
+        <div class="header">
+            <h1 class="title">Chatting…</h1>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="compose">
+            <input type="text" placeholder="Enter message" id="message" autocomplete="off">
+            <button id="sendBtn">Send</button>
+        </div>
+    </div>
 
 
     <script src="/socket.io/socket.io.js"></script>
@@ -18,18 +42,50 @@
     const sendBtn = document.getElementById("sendBtn");
     const messageInput = document.getElementById("message")
     const allMessages = document.getElementById('messages')
+    function escapeHtml(unsafe){
+        return unsafe
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/\"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function formatTime(d){
+        const h = String(d.getHours()).padStart(2,'0')
+        const m = String(d.getMinutes()).padStart(2,'0')
+        return `${h}:${m}`
+    }
+
+    function appendMessage(text){
+        const row = document.createElement('div')
+        row.className = 'message-row'
+        const msg = document.createElement('div')
+        msg.className = 'message'
+        msg.innerHTML = `<div class="text">${escapeHtml(text)}</div>`
+        const meta = document.createElement('div')
+        meta.className = 'meta'
+        meta.textContent = formatTime(new Date())
+        row.appendChild(msg)
+        row.appendChild(meta)
+        allMessages.appendChild(row)
+        allMessages.scrollTop = allMessages.scrollHeight
+    }
 
     socket.on("message", (message) => {
-        const p = document.createElement("p")
-        p.innerText = message;
-        allMessages.appendChild(p)
+        appendMessage(message)
     });
-    
-    sendBtn.addEventListener("click", (e)=>{
-        const message = messageInput.value;
-        console.log(message)
+
+    function sendMessage(){
+        const message = messageInput.value.trim();
+        if(!message) return;
         socket.emit('user-message', message);
-    })
+        messageInput.value = '';
+        messageInput.focus();
+    }
+
+    sendBtn.addEventListener("click", (e)=>{ sendMessage() })
+    messageInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') sendMessage() })
 
     </script>
 </body>
